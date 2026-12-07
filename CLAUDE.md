@@ -324,6 +324,25 @@ Built and wired into `Snakefile`/`config.yaml`, in dependency order:
   contig + a majority-frequency consensus (nuclear-copy reads are about
   nuclear depth, a few % of mtDNA depth); check the historical
   mtDNA/nuclear depth ratio once 10b has run.
+- Variable sites for the trees (user's question), 12 random modern samples
+  (seed 1: LsKaz4/6/7/8, LsSpa3/6, LsSwe4/8, M1, M2, M4, M10), bcftools
+  mpileup -Q 20 -I, a base per sample at depth ≥ 10 (mtDNA) / ≥ 5
+  (Wolbachia) with ≥ 80% of reads agreeing. mtDNA (MAPQ ≥ 0, clipped
+  BAMs): 14,376 of 15,959 positions called in all 12; 45 variable sites
+  (42 transitions, 3 transversions), parsimony-informative 19 Ts, 0 Tv;
+  14 more Ts with missing data; 10 haplotypes in 12 samples, 4 with
+  transversions only; only 7 sites with a mixed (< 80%) sample, so MAPQ 0
+  brings in little nuclear-copy noise. A transversion-only mtDNA tree is
+  not workable. Wolbachia (10a q30 BAMs, the 8 infected samples ≥ 5x;
+  LsSwe8 at about 4x left out): 1,224,098 of 1,438,040 positions called in
+  all; 84 variable sites (53 Ts, 31 Tv), informative 20 Ts, 11 Tv; 6
+  haplotypes (5 with Tv only); variable sites spread over 57 10-kb
+  windows. 1,107 sites with a mixed sample, half in 4 windows (contig
+  NZ_CAMXBO010000002.1 20-80 kb, NZ_CAMXBO010000004.1 30-40 kb), 471 mixed
+  in all 8 samples: repeats collapsed in the reference, to be masked.
+  Modern infection (10a table): 40 of 47 with Wolbachia breadth_1x
+  0.76-0.89; uninfected LsKaz1/3/4/6, LsSwe4/7, M7. Scratch script:
+  `snp_summary.py` (not kept in the repo).
 - Test: scratch Snakefile including 10a + 10b, 10a's reference symlinked in
   (created .fa first, index files 2 s later, so bwa index was not rerun),
   200k reads each of OX20 L2, OX20 L3, NHM090 L3: 23 jobs, about 3 min.

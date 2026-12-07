@@ -248,7 +248,7 @@ params:
                    # 11 of 10, 55 of 9, 165 of 8, 330 of 7, 462 of 6, so 1024 in total
                    # with n_min 6. Each subset is one GONE2 and one currentNe2 run.
     x: false       # true: GONE2 and currentNe2 both run with -x
-    rec_rate: 7.4  # cM/Mb, -r of GONE2 and currentNe2
+    rec_rate: 3.6  # cM/Mb, -r of GONE2 and currentNe2
     gone2: /mnt/sda/saad/tools/GONE2/gone2
     currentne2: /mnt/sda/saad/tools/currentNe2/currentne2
     gone2_seed: 1  # GONE2 -S, the same for every subset
