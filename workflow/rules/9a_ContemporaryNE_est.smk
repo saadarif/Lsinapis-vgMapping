@@ -144,7 +144,7 @@ CNE_DP_TAG = f".minDP{CNE_MIN_DP}" if CNE_MIN_DP else ""
 CNE_POP_STEM = "{cne_vcf}/population_vcfs/{cne_vcf}.{cne_pop}" + CNE_DP_TAG + ".fmiss{cne_miss}.mac2"
 CNE_RUN_STEM = "{cne_vcf}.{cne_pop}" + CNE_DP_TAG + ".fmiss{cne_miss}.mac2"
 
-# Requested from the Snakefile target list (section 16)
+# Requested from the Snakefile target list (section 17)
 CNE_TARGETS = []
 if config.get("run_contemporary_ne", False):
     for _name in CNE_VCF_PATHS:
@@ -312,7 +312,10 @@ rule cne_currentne2:
     (nox). Without -x, the number of full siblings (k) is estimated from the
     data (currentNe2 default). Decompressed into a temporary folder as for
     GONE2: currentNe2 writes a progress file next to its input, which the -x
-    and nox jobs on the same VCF would otherwise share.
+    and nox jobs on the same VCF would otherwise share. Stack limit raised:
+    currentNe2 keeps a 4-byte-per-locus array on the stack (valid_idx,
+    currentne2.cpp), sized by all loci in the VCF whatever -s is, so above
+    about 2.09M loci it segfaults with the default 8 MB stack.
     """
     input:
         vcf = f"{CNE_DIR}/{CNE_POP_STEM}.vcf.gz",
@@ -333,6 +336,7 @@ rule cne_currentne2:
         tmp=$(mktemp -d "$(dirname {output.txt})/tmp.currentne2.XXXXXX")
         trap 'rm -rf "$tmp"' EXIT
         gzip -dc {input.vcf} > "$tmp/population.vcf"
+        ulimit -s unlimited
         {params.exe} {params.x} -r {params.rec_rate} -t {threads} {params.extra} \
             -o {output.txt} "$tmp/population.vcf" > {log} 2>&1
         """

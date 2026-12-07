@@ -15,9 +15,10 @@
 #         nucleotide diversity, ANI to the reference, ...
 #   (vi)  the genome_info table of every sample in one file
 #
-# Independent of 10a_Wolbachia_screen.smk: nothing defined there is used here
-# (this file builds its own copy of the competitive FASTA, under
-# results/wolbachia_screening/bowtie2_mapping/), so either file can be run or included alone.
+# Independent of 10a_Wolbachia_screen.smk and 10b_Wolbachia_screen_historical.smk:
+# nothing defined there is used here (this file builds its own copy of the
+# competitive FASTA, under results/wolbachia_screening/bowtie2_mapping/), so
+# this file can be run or included alone. Was 10b until 2026-12-07.
 #
 # Samples: every modern sample, paired-end reads only. Historical samples are
 # not included yet; every path carries {source} so they can be added.
@@ -104,7 +105,7 @@ def is_genome_info(source, sample_id):
 
 IS_SUMMARY = f"results/wolbachia_screening/instrain_wolbachia/instrain.{IS_TAG}.genome_info.tsv"
 
-# Requested from the Snakefile target list (section 15)
+# Requested from the Snakefile target list (section 16)
 IS_TARGETS = [IS_SUMMARY] if _is_on else []
 
 # Every modern sample

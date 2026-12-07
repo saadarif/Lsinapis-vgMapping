@@ -1,6 +1,6 @@
 """
 Concatenates the inStrain profile genome_info tables of every sample
-(workflow/rules/10b_InStrain_Wolbachia_screen.smk) into one table, with
+(workflow/rules/10c_InStrain_Wolbachia_screen.smk) into one table, with
 sample_id and source as the first two columns. inStrain's own columns are
 kept as they are (coverage, breadth, breadth_expected, nucl_diversity, ...).
 

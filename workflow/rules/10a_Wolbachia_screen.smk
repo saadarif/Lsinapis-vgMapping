@@ -21,16 +21,17 @@
 #         genomes (Wolbachia / nuclear, mtDNA / nuclear, Wolbachia / mtDNA).
 #         No infection call is made; the table is for choosing thresholds.
 #
-# Only modern samples for now. Historical samples would need their
-# own mapping rule (short single-end reads, e.g. bwa aln, and dedup instead of
-# Picard), but every path already carries {source}, so the split / mosdepth /
-# summary rules would take them as they are.
+# Modern samples only. Historical samples are screened by
+# 10b_Wolbachia_screen_historical.smk (bwa aln, DeDup), which maps to this
+# reference and uses wolb_concat_reference, bwa_index_reference, WOLB_REF,
+# BWA_REF_DIR and WOLB_GENOMES from here, so this file must stay included
+# before it (run_wolbachia_screen can be FALSE).
 #
 # The bwa mapping rules (bwa_*) are not tied to this reference: {cref} is looked
 # up in BWA_REFS, so another competitive reference added to BWA_REFS is mapped
 # by the same rules. Its FASTA just has to be written to BWA_REF_DIR/{cref}.fa.
 #
-# Independent of the inStrain screen (10b_InStrain_Wolbachia_screen.smk): 10b
+# Independent of the inStrain screen (10c_InStrain_Wolbachia_screen.smk): 10c
 # builds its own copy of the same competitive FASTA and uses nothing defined
 # here, so either file can be run (or included) without the other.
 #

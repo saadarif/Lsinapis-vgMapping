@@ -85,6 +85,10 @@ properties:
     type: boolean
     description: "Modern samples mapped with bwa mem to nuclear + mtDNA + Wolbachia; depth and breadth per genome with mosdepth."
 
+  run_wolbachia_screen_historical:
+    type: boolean
+    description: "Historical samples mapped with bwa aln to the run_wolbachia_screen reference; depth and breadth per genome with mosdepth."
+
   run_instrain_wolbachia:
     type: boolean
     description: "Same samples mapped with bowtie2 (all runs per sample at once), duplicates removed, inStrain profile against the Wolbachia FASTA."
@@ -345,6 +349,48 @@ properties:
             minItems: 1
             default: [1, 5, 10]
             description: "Depths at which breadth of coverage is reported (mosdepth --thresholds)."
+          threads_bwa:
+            type: integer
+            minimum: 1
+            default: 16
+          threads_mosdepth:
+            type: integer
+            minimum: 1
+            default: 4
+
+      run_wolbachia_screen_historical:
+        type: object
+        properties:
+          aln_seed_length:
+            type: integer
+            minimum: 1
+            default: 16500
+            description: "bwa aln -l; longer than any read turns seeding off."
+          aln_max_diff:
+            type: number
+            exclusiveMinimum: 0
+            default: 0.01
+            description: "bwa aln -n: max differences (integer) or missing-alignment fraction (< 1)."
+          aln_max_gap_open:
+            type: integer
+            minimum: 0
+            default: 2
+            description: "bwa aln -o."
+          aln_extra:
+            type: string
+            default: ""
+          mapq:
+            type: integer
+            minimum: 0
+            default: 30
+            description: "Minimum MAPQ of reads kept in the per-genome BAMs (bwa aln: 37, <= 25 or 0)."
+          breadth_thresholds:
+            type: array
+            items:
+              type: integer
+              minimum: 1
+            minItems: 1
+            default: [1, 5, 10]
           threads_bwa:
             type: integer
             minimum: 1

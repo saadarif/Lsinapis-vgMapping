@@ -24,7 +24,7 @@
 set -euo pipefail
 
 # ---------------- CONFIG ----------------
-VCF="${VCF:-/mnt/sda/saad/WW_Trimmed_Reads_WWPaper/Lsinapis-vgMapping/results/genotyping_rescaled/merged.all.DTOLREF.sitefilt.bQ20.mq30.snps5.noIndel.Q30.dp6-30.AB.jointCall.rescaled.biallelic.fmiss0.1.bcf}" #should be biallelic and contain AD field
+VCF="${VCF:-/mnt/sda/saad/WW_Trimmed_Reads_WWPaper/Lsinapis-vgMapping/results/genotyping_notrans/merged.all.DTOLREF.sitefilt.bQ20.mq30.snps5.noIndel.Q30.dp6-30.AB.jointCall.notrans.biallelic.fmiss0.1.bcf}" #should be biallelic and contain AD field
 POP_MAP="${POP_MAP:-/mnt/sda/saad/WW_Trimmed_Reads_WWPaper/Lsinapis-vgMapping/Pops_GTS.txt}"
 MIN_DEPTH="${MIN_DEPTH:-6}"       # minimum ref+alt depth to trust a site
 OUTDIR="${OUTDIR:-.}"

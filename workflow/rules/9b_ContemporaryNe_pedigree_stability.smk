@@ -166,7 +166,7 @@ def nes_subsets_of_size(wildcards):
     return [sid for sid, keep in NES_SUBSETS.items() if len(keep) == n and n < NES_N_MAX]
 
 
-# Requested from the Snakefile target list (section 17). GONE2 plots for every
+# Requested from the Snakefile target list (section 18). GONE2 plots for every
 # subset size below n_max; only the full set's when n_min = n_max.
 NES_TARGETS = []
 if config.get("run_ne_stability", False):
@@ -251,6 +251,8 @@ rule nes_currentne2:
     """
     currentNe2 on one subset, the subset VCF made as for GONE2 in the job's
     own temporary folder (currentNe2 writes a progress file next to its input).
+    Stack limit raised as in 9a's cne_currentne2 (currentNe2 segfaults above
+    about 2.09M loci with the default 8 MB stack).
     """
     input:
         vcf = NES_VCF,
@@ -274,6 +276,7 @@ rule nes_currentne2:
         trap 'rm -rf "$tmp"' EXIT
         (bcftools view -s {params.keep} -Ou {input.vcf} | \
             bcftools view -i 'MAC>=2' -Ov -o "$tmp/subset.vcf") 2> {log}
+        ulimit -s unlimited
         {params.exe} {params.x} -r {params.rec_rate} -t {threads} {params.extra} \
             -o {output.txt} "$tmp/subset.vcf" >> {log} 2>&1
         """

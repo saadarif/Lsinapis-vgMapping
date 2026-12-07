@@ -1,7 +1,9 @@
 """
-Summarises the Wolbachia screen (workflow/rules/10a_Wolbachia_screen.smk):
-per sample, the reads, mean depth and breadth of coverage on the nuclear,
-mitochondrial and Wolbachia genomes, plus the depth ratios between them.
+Summarises the Wolbachia screen (workflow/rules/10a_Wolbachia_screen.smk for
+modern samples, 10b_Wolbachia_screen_historical.smk for historical samples,
+one table each): per sample, the reads, mean depth and breadth of coverage on
+the nuclear, mitochondrial and Wolbachia genomes, plus the depth ratios
+between them.
 
 Called via Snakemake's `script:` directive. The input lists (mosdepth summary,
 mosdepth thresholds, read count) and params.units are in the same order, one

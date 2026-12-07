@@ -37,7 +37,8 @@ snakemake              # actual run
   established, don't "fix" it without renaming deliberately),
   `6b_Structure_NGadmix`, `7_FroH_bcftools`, `9a_ContemporaryNE_est`,
   `9b_ContemporaryNe_pedigree_stability`, `10a_Wolbachia_screen`,
-  `10b_InStrain_Wolbachia_screen`. All `include:`d
+  `10b_Wolbachia_screen_historical`, `10c_InStrain_Wolbachia_screen` (was
+  10b until 2026-12-07). All `include:`d
   into one global namespace — later files freely reuse Python-level constants
   and functions from earlier ones (e.g. `REF_NAME`, `samples_df`,
   `KEEP_SAMPLES_REL`, `REL_TAG`, `PRUNE_TAG`).
@@ -94,7 +95,7 @@ snakemake              # actual run
   new workflow). A workflow's results, logs and benchmarks all go under one
   folder named for the workflow, with the same subfolders in each:
   `results/<workflow>/<step>/...`, `logs/<workflow>/<step>/...`,
-  `benchmarks/<workflow>/<step>/...`. 10a/10b are the model
+  `benchmarks/<workflow>/<step>/...`. 10a-10c are the model
   (`wolbachia_screening`, with `bwa_mapping/`, `wolbachia_screen/`,
   `bowtie2_mapping/`, `instrain_wolbachia/` inside). Older stages were not
   changed to fit it.
@@ -203,8 +204,8 @@ Built and wired into `Snakefile`/`config.yaml`, in dependency order:
    90% CI 62-160,597), so no regression signal (R² 0.004). Regression
    equations go in the facet strips: as text inside the panel they hid
    points. Not run on real data yet.
-11. `10a_Wolbachia_screen.smk` (`run_wolbachia_screen`, FALSE in
-   `config.yaml` until the full run is started) — the nuclear reference +
+11. `10a_Wolbachia_screen.smk` (`run_wolbachia_screen`, TRUE; run on the
+   real data, coverage tables dated 2026-10-28) — the nuclear reference +
    mtDNA + Wolbachia FASTAs (top-level `mtdna_fasta` / `wolbachia_fasta`) concatenated into
    `results/wolbachia_screening/bwa_mapping/reference/{REF_NAME}_mtWolb.fa`
    (+ `.stb` and one BED per genome), then modern samples (paired-end)
@@ -216,7 +217,24 @@ Built and wired into `Snakefile`/`config.yaml`, in dependency order:
    breadth / depth ratios
    (`results/wolbachia_screening/wolbachia_screen/wolbachia_screen.*.coverage_{long,wide}.tsv`).
    No infection call. Tested end-to-end on a slice (see session 2026-10-19).
-12. `10b_InStrain_Wolbachia_screen.smk` (`run_instrain_wolbachia`, FALSE) —
+12. `10b_Wolbachia_screen_historical.smk` (`run_wolbachia_screen_historical`,
+   FALSE until the user starts it) — 10a for the historical samples: the
+   merged reads (fq1) of each run mapped with `bwa aln -l 16500 -n 0.01 -o 2`
+   + `bwa samse` to 10a's competitive reference → merge lanes per index →
+   DeDup `-m -u` + sort (as `deduplicate_historical` in 1.1) → merge
+   indices (`results/wolbachia_screening/bwa_mapping/historical/`, BAM
+   kept), then the same split by genome at MAPQ ≥ `mapq`, mosdepth and
+   summary script as 10a (`wolbachia_screen/{bams,mosdepth}/historical/`,
+   `wolbachia_screen/wolbachia_screen_historical.*.coverage_{long,wide}.tsv`).
+   File names carry `.aln.l<seed>.n<diff>.o<gaps>` after `{REF_NAME}_mtWolb`.
+   Uses 10a's `wolb_concat_reference` / `bwa_index_reference` rules and
+   `WOLB_REF`, `BWA_REF_DIR`, `WOLB_GENOMES`, `WOLB_MTDNA_FA`,
+   `WOLB_WOLBACHIA_FA`, so 10a must be included before it, but
+   `run_wolbachia_screen` can be FALSE. No damage handling (see session
+   2026-12-07). Tested end-to-end on a slice; real-repo dry run with the
+   toggle on: 158 jobs, all 10b (30 runs, 14 samples × 3 genomes).
+13. `10c_InStrain_Wolbachia_screen.smk` (`run_instrain_wolbachia`, FALSE;
+   was `10b_InStrain_Wolbachia_screen.smk` until 2026-12-07) —
    the user's spec: per sample, all paired-end runs (every lane and index)
    in one bowtie2 call to nuclear + mtDNA + Wolbachia (its own copy,
    `results/wolbachia_screening/bowtie2_mapping/reference/{REF_NAME}_mtWolb.fa`),
@@ -227,19 +245,102 @@ Built and wired into `Snakefile`/`config.yaml`, in dependency order:
    profile FASTA, `.stb` and genes file can be swapped in
    `params.run_instrain_wolbachia` (e.g. other microbial genomes). Tested
    end-to-end on the same slice (2 modern samples).
-   - 10a and 10b are independent (user's requirement, 2026-10-19): neither
-     uses a rule, constant or function of the other, and each runs or can be
-     `include:`d alone. Shared inputs live outside both: `mtdna_fasta` /
-     `wolbachia_fasta` (top-level config, Reference Files) and `samples_df`.
-     Each builds its own concatenated FASTA with the same script
-     (`concat_screen_reference.py`), so with both on it is built twice.
-     Checked with scratch Snakefiles including 10a only, 10b only (also run
-     end-to-end) and both.
-   - All 10a/10b results are under `results/wolbachia_screening/`, and
+   - 10a and 10c (then called 10b) are independent (user's requirement,
+     2026-10-19): neither uses a rule, constant or function of the other, and
+     each runs or can be `include:`d alone. Shared inputs live outside both:
+     `mtdna_fasta` / `wolbachia_fasta` (top-level config, Reference Files)
+     and `samples_df`. Each builds its own concatenated FASTA with the same
+     script (`concat_screen_reference.py`), so with both on it is built
+     twice. Checked with scratch Snakefiles including 10a only, 10c only
+     (also run end-to-end) and both. The new 10b is not independent of 10a
+     (it needs the same reference so modern and historical BAMs can be
+     combined for the trees); 10c uses nothing from 10b either.
+   - All 10a-10c results are under `results/wolbachia_screening/`, and
      their logs and benchmarks under `logs/wolbachia_screening/` and
      `benchmarks/wolbachia_screening/` (user, 2026-10-19), each with the
      same subfolders as before (`bwa_mapping`, `wolbachia_screen`,
      `bowtie2_mapping`, `instrain_wolbachia`).
+
+**Session 2026-12-07 (stage 10b historical screen, 10b → 10c rename):**
+- User's request: a historical counterpart of 10a with bwa aln (merged,
+  short, damaged reads), named `10b_Wolbachia_screen_historical`; the
+  inStrain file became 10c ("not clear whether 10c will actually be run").
+  Trees from 10a + 10b, with the transition handling of the modern BAMs, go
+  in a separate workflow next session.
+- Transitions are not handled in 10b: depth and breadth do not depend on
+  base identity, and bwa aln has no transition-blind mode. Seeding off and
+  `-n 0.01` are what make it damage-tolerant.
+- bwa aln speed, 200k OX20 reads, full competitive reference, 16 threads,
+  index in page cache: `-l 16500` 107 s, `-l 1024` 106 s (the same thing
+  for reads < 1024 bp), `-l 32` 8 s. On OX20 L2, `-l 32` mapped 182,398
+  vs 185,058 reads and 101,611 vs 102,213 at MAPQ ≥ 30; Wolbachia MAPQ ≥ 30
+  33 in both. Historical fastqs total about 66 GB gz, about 2.2 billion
+  reads (about 29 bytes per read gz), so about 13 days at 16 threads with
+  `-l 16500` vs about 1 day with `-l 32`. For comparison, the 1.1 vg
+  mapping of the historical runs took about 180 h in total (benchmarks).
+  Default left at 16500 (standard aDNA setting); the user's call.
+- Historical reads: min length 31, mean 59 (first 100k of NHM087 L1), so
+  no extra length filter. About 92% of the OX20 slice mapped.
+- bwa aln MAPQ on the slice: 37 (unique), 1-25, or 0; nothing from 26 to 36.
+- DeDup 0.12.8 keeps unmapped reads and runs fine with them in the BAM;
+  `-u` means "unsorted output" (hence the sort after it), not unmapped.
+  OX20 slice (2 lanes): 4,256 of 400,000 reads removed (1.4%).
+- `historical_samples.tsv` has the same space-instead-of-tab problem as the
+  modern sheet: `NHM096 01_L3` has `NA   22C5Y3LT3_L3_01` as fq2 (so fq2 is
+  not "unknown" and rgGroup_ID is `novoseq`), and some rows have the
+  platform after a space. 10b maps fq1 only (like `map_historical`), so it
+  is harmless: that run's RG ID is `NHM096_novoseq`, PL `ILLUMINA`. The
+  sheet was not edited.
+- **NUMTs (found while testing, affects 10a too):** most mtDNA reads have
+  low MAPQ in the competitive mapping. In 10a's M4 clipped BAM (first 200k
+  mt reads) 72k have MAPQ 0, 120k MAPQ 1-29 and 8k MAPQ ≥ 30; XA hits are
+  mostly on chromosome 17 (about 4.66 Mb), also 8, 15, 21 and 29. M4's mt
+  depth at MAPQ ≥ 30 per kb ranges from 0 (14-16 kb) to about 3,000,
+  against 5,000-10,000 without the MAPQ filter, which is why 10a's mtDNA
+  breadth_1x is only 0.35-0.62. Historical slice: 5-6 mt reads at MAPQ ≥ 30
+  of 128 mapped (103 at MAPQ 0). The 10a/10b mtDNA BAMs at q30 are
+  therefore too patchy for a mitogenome consensus; the tree workflow needs
+  another way (e.g. mt reads at any MAPQ, or mapping to the mtDNA alone).
+  Not changed in 10a/10b. No remapping needed for a lower MAPQ: the
+  per-sample BAMs before the split (10a clipped, 10b merged.dedup.merged)
+  are kept with every read. mtDNA breadth_1x from the 10a clipped BAMs,
+  MAPQ ≥ 30 / 20 / 1 / 0: M4 0.623 / 0.819 / 0.824 / 0.999 (mean depth
+  1,044 / 3,143 / 3,420 / 7,514); LsSwe2 0.496 / 0.767 / 0.776 / 0.999
+  (29 / 112 / 125 / 270). About 18-22% of the mtDNA is covered only by
+  MAPQ-0 reads (an identical nuclear copy), so only MAPQ 0 gives the whole
+  mitogenome; lowest 1-kb mean depth at MAPQ 0: 3,123 (M4), 94 (LsSwe2).
+  The user suggested ignoring the low-coverage regions instead; checked,
+  they are not a few fixed regions: depth < 3 at MAPQ ≥ 1 over 3.0 kb (M4,
+  4 stretches) to 7.9 kb (LsKaz1, 13 stretches), always including about
+  13.4-16.0 kb. Positions with depth ≥ 3 in all 47 modern samples: 42.5% of
+  the mtDNA at MAPQ ≥ 1, 40.7% at ≥ 20, 21.2% at ≥ 30, so a shared mask
+  would drop more than half the mitogenome. In those stretches 74-84% (M4)
+  and 98-99.6% (LsKaz1, LsSpa1) of reads are MAPQ 0, with XA hits of NM 0
+  on chr 17 (about 4,657 kb) and chr 8 (about 7,593 kb): identical copies,
+  and they are taking mtDNA reads (chr17 copy 2,189x in M4, 96x in LsKaz1).
+  Samples differ mainly through read length (M4 150 bp; Kaz/Spa 111 bp
+  mean) and mtDNA depth, not divergence, so historical reads (about 59 bp)
+  should be worse. Suggested for the tree workflow: MAPQ 0 on the mtDNA
+  contig + a majority-frequency consensus (nuclear-copy reads are about
+  nuclear depth, a few % of mtDNA depth); check the historical
+  mtDNA/nuclear depth ratio once 10b has run.
+- Test: scratch Snakefile including 10a + 10b, 10a's reference symlinked in
+  (created .fa first, index files 2 s later, so bwa index was not rerun),
+  200k reads each of OX20 L2, OX20 L3, NHM090 L3: 23 jobs, about 3 min.
+  OX20: 200,324 nuclear, 5 mt, 67 Wolbachia reads at MAPQ ≥ 30; NHM090:
+  99,121 / 6 / 0.
+
+**Session 2026-12-03 (9a/9b fix):** currentNe2 is now built with MAXLOCI
+3,000,000 (user, 2026-10-29). It still segfaulted (exit 139, right after
+"Measuring d²") on Swe `minDP8.fmiss0.2` (2,577,989 loci): `int
+valid_idx[contaloc2]` (currentne2.cpp:1682) is a stack array of 4 bytes per
+locus read, over the 8 MB default stack above about 2.09M loci; `-s` does not
+shrink it. `cne_currentne2` and `nes_currentne2` now run `ulimit -s unlimited`
+first (hard limit here is unlimited). Reproduced by hand: default stack
+crashes, 64 MB stack ran past that point (not run to completion). The user
+had set `-s 2000000` in `gone2_extra`/`currentne2_extra`; not needed for
+currentNe2 with MAXLOCI 3M, and for GONE2 `-x` it replaces the default
+20,000 SNPs (lib/console.cpp:258), so -x runs differ from earlier ones.
 
 **Session 2026-10-26 (stages 9a, 9b), things not obvious from the code:**
 - The user named 9b `9b_ConctemporaryNe_pedigree_stability`; Claude read
@@ -317,7 +418,7 @@ Built and wired into `Snakefile`/`config.yaml`, in dependency order:
   over MAXLOCI, so its GONE2/currentNe2 jobs fail unless minDP is raised
   or the binaries are recompiled with a larger MAXLOCI.
 
-**Session 2026-10-19 (stages 10a, 10b), things not obvious from the code:**
+**Session 2026-10-19 (stages 10a, 10b; "10b" in this section is the inStrain screen, now 10c), things not obvious from the code:**
 - The user wants three separate workflows: the bwa/mosdepth screen (10a),
   the inStrain screen (10b), both modern only for now, and later
   the consensus/tree workflow, which must work for modern AND historical
@@ -483,13 +584,21 @@ reported 2026-10-12) by switching to a local build of a recent `prune_graph`
 **Next planned stages** (plan as of 2026-10-19):
 
 1. **User's plan (2026-10-19):** rerun the pipeline with the 1.1 fix
-   (`snakemake -R modern_dedup_libraries`), then run 10a and 10b on the real
-   data (both toggles FALSE until then) and look at the coverage tables,
-   then come back for the stages below. Nothing for an infection call is
-   built yet. As of 2026-10-26 the rerun is done and 10a/10b are not run
-   yet; check at the start of the next session whether they have finished.
-2. **Wolbachia/mtDNA consensus + trees**, its own workflow, for modern AND
-   historical samples (historical mapping for the screen is not built yet).
+   (`snakemake -R modern_dedup_libraries`), then run 10a and the inStrain
+   screen (now 10c) on the real data and look at the coverage tables, then
+   come back for the stages below. Nothing for an infection call is built
+   yet. As of 2026-12-07 the rerun is done, 10a has run (tables dated
+   2026-10-28), 10c has not, and the new historical screen 10b is built but
+   not run.
+2. **Wolbachia/mtDNA consensus + trees** (user, 2026-12-07: next session),
+   its own workflow, for modern (10a per-genome BAMs) AND historical (10b
+   per-genome BAMs) samples. The user wants the post-processing of the
+   modern mtDNA/Wolbachia BAMs for transitions (historical: transversions
+   only) in this workflow, not in 10a/10b. Also needed here: a way around
+   the NUMT problem for mtDNA (session 2026-12-07); possibly a damage check
+   (e.g. mapDamage on the historical Wolbachia vs nuclear reads, to tell
+   endogenous Wolbachia from modern contamination; not discussed with the
+   user yet).
    Earlier proposal (2026-10-12, not confirmed): infected / uninfected sets
    from the screen table (thresholds in config, a checkpoint); haploid calls
    (bcftools, ploidy 1) and a depth-masked consensus per sample for

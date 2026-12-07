@@ -11,6 +11,7 @@ library(readr)
 library(dplyr)
 library(stringr)
 library(tidyr)
+library(forcats)
 
 #plotting packages
 library(ggplot2)
@@ -66,6 +67,57 @@ infoM <- infoM %>%
 
 ```
 
+
+## Reference bias from allele depth of biallliec calls
+
+```{r}
+notransAD <- read.table(
+  "../otherResults/refBias/AD/no_trans/per_sample_summary.tsv",
+  header = T
+)
+notransAD <- notransAD |> mutate(Genos = "transversions only")
+rescaledAD <- read.table(
+  "../otherResults/refBias/AD/rescaled/per_sample_summary.tsv",
+  header = T
+)
+rescaledAD <- rescaledAD |> mutate(Genos = "damage rescaled")
+
+ad <- rbind(notransAD, rescaledAD)
+ad <- ad |>
+  left_join(
+    select(infoM, short_specimen_name, Time_hist),
+    by = c("sample" = "short_specimen_name")
+  )
+ad_plot <-ad |>
+  ggplot(aes(x = Time_hist, y = mean_ref_frac)) +
+  geom_boxplot() +
+  geom_jitter(
+    aes(x = Time_hist, y = mean_ref_frac),
+    size = 2,
+    height = 0,
+    width = 0.3,
+    show.legend = FALSE
+  ) +
+  geom_hline(
+    yintercept = 0.5,
+    linetype = "dashed",
+    colour = "grey40",
+    linewidth = 0.6
+  ) +
+  facet_wrap(~Genos) +
+  ylab("Proportion of reference allele") +
+  xlab("") +
+  theme_bw(base_size = 16)
+
+ggsave("../Lepinar/adplot.png", plot = ad_plot, width = 12, height = 10, dpi = 300,
+         bg = "transparent")
+
+
+
+
+
+```
+
 ## Angsd PCA
 
 ```{r}
@@ -115,7 +167,7 @@ PCPlotPC1_2 <- PCAdf %>%
   ) +
   scale_shape_manual(
     values = c(hist_pch, modern_pch),
-    name = "Collection Period:"
+    name = "Collection:"
   ) +
   geom_text(
     data = PCAdf %>% filter(sample_name %in% c("NHM095", "NHM096")),
@@ -141,16 +193,14 @@ PCPlotPC1_2 <- PCAdf %>%
   theme(
     panel.grid.major = element_blank(),
     panel.grid.minor = element_blank(),
-    legend.title = element_text(size = 12, face = "bold"),
-    plot.margin = grid::unit(c(1, 5, 1, 1), "mm"),
+    legend.title = element_text(size = 11, face = "bold"),
+    plot.margin = grid::unit(c(1, 10, 0.5, 1), "mm"),
     plot.title = element_text(size = 16, face = "bold"),
     axis.title = element_text(size = 12, face = "bold"),
     legend.box = "vertical",
-    legend.position = "bottom",
-    legend.margin = margin(0, 0, 0, 0),
-    legend.spacing.x = unit(0, "mm"),
-    legend.spacing.y = unit(0, "mm"),
-    legend.box.margin = margin(-15, -15, -15, -15)
+    legend.position = "inside",
+    legend.position.inside = c(0.98, 0.025),  # x, y as fractions of the panel
+    legend.justification = c(1, 0)
   )
 
 PCPlotPC2_3 <- PCAdf %>%
@@ -194,20 +244,26 @@ PCPlotPC2_3 <- PCAdf %>%
   theme(
     panel.grid.major = element_blank(),
     panel.grid.minor = element_blank(),
-    legend.title = element_text(size = 12, face = "bold"),
+    legend.title = element_text(size = 11, face = "bold"),
     plot.margin = grid::unit(c(1, 5, 1, 1), "mm"),
     plot.title = element_text(size = 16, face = "bold"),
     axis.title = element_text(size = 12, face = "bold"),
     legend.box = "vertical",
     legend.position = "bottom",
+    legend.direction = "horizontal",
     legend.margin = margin(0, 0, 0, 0),
     legend.spacing.x = unit(0, "mm"),
     legend.spacing.y = unit(0, "mm"),
     legend.box.margin = margin(-15, -15, -15, -15)
   )
 
-
-
+ggsave(
+  "../Lepinar/PCA.png",
+  plot = PCPlotPC1_2,
+  width = 7,
+  height = 6,
+  dpi = 300,
+  bg = "transparent")
 
 ```
 
@@ -228,7 +284,7 @@ HETdf <- inner_join(
 
 #Hets by group
 hetGroup <- HETdf %>%
-ggplot(aes(x = location_time, y = hetperbp * 1000, fill = location_time)) +
+  ggplot(aes(x = location_time, y = hetperbp * 1000, fill = location_time)) +
   geom_boxplot(alpha = 0.6, outlier.shape = NA) +
   stat_summary(
     fun.y = mean,
@@ -276,15 +332,25 @@ ggplot(aes(x = location_time, y = hetperbp * 1000, fill = location_time)) +
     axis.text.y = element_text(size = 10, face = "bold")
   )
 
+HETdf |>
+  group_by(location_time) |>
+    summarise(mean_het=mean(hetperbp))
 #GBP hets by time
 
+#diff in NTh populations
+HETdf |>
+  filter(location_time == "Northants_Modern") |>
+  group_by(Site) |>
+  summarise(mean_het = mean(hetperbp))
+
 HetTime <- HETdf %>%
-    filter(Area == "GB") %>%
-    ggplot(aes(x=year, y=hetperbp*1000))+
-    geom_point(aes(fill=location),pch=21,size=3)+
-    scale_fill_manual( values = c(devon,  northants), guide = "none")+
-    theme_bw() +
-    theme(
+  filter(Area == "GB") %>%
+  ggplot(aes(x = year, y = hetperbp * 1000, group = location)) +
+  geom_point(aes(fill = location), pch = 21, size = 3) +
+  scale_fill_manual(values = c(devon, northants), guide = "none") +
+  geom_smooth(method = "lm", formula = y ~ x) +
+  theme_bw() +
+  theme(
     panel.grid.major = element_blank(),
     panel.grid.minor = element_blank(),
     axis.title.x = element_blank(),
@@ -298,6 +364,23 @@ HetTime <- HETdf %>%
     axis.text.x = element_text(size = 12, face = "bold"),
     axis.text.y = element_text(size = 10, face = "bold")
   )
+ggsave(
+  "../Lepinar/hetbygroup.png",
+  plot = hetGroup,
+  width = 7,
+  height = 6,
+  dpi = 300,
+  bg = "transparent"
+)
+
+ggsave(
+  "../Lepinar/hetbytime.png",
+  plot = HetTime,
+  width = 7,
+  height = 6,
+  dpi = 300,
+  bg = "transparent"
+)
 
 
 ```
@@ -315,7 +398,7 @@ autoGen <- sum(genome$V2[!genome$V1 %in% c("Z", "2", "3")])
 
 #read in roh regions output from bcftools
 roh_regs <- read.delim(
-  "../results/roh/bcftools/notrans/merged.all.DTOLREF.sitefilt.bQ20.mq30.snps5.noIndel.Q30.dp6-30.AB.jointCall.notrans.biallelic.fmiss0.1.roh.M7.4e-8.regs.txt",
+  "../results/roh/bcftools/notrans/merged.all.DTOLREF.sitefilt.bQ20.mq30.snps5.noIndel.Q30.dp6-30.AB.jointCall.notrans.biallelic.fmiss0.1.roh.M3.6e-8.regs.txt",
   comment.char = "#"
 )
 
@@ -334,12 +417,1181 @@ names(roh_regs) <- c(
 #filter out non GB samples
 roh_filtered <- roh_regs %>% filter(!startsWith(Sample, "Ls"))
 
+#Calculate Froh in regions greater than 50-100 kb
+roh_50_100Kb <- roh_filtered %>%
+  filter(Length_bp >= 50000 & Length_bp < 100000) %>%
+  group_by(Sample) %>%
+  summarise(
+    rohP50 = sum(Length_bp) / autoGen,
+    num_roh = n(),
+    .groups = "drop"
+  ) %>%
+  #complete(Sample, fill = list(rohP100 = NA)) %>%
+  mutate(rohP50 = replace_na(rohP50, 0))
+
+roh_50_100Kb <- roh_50_100Kb |>
+  left_join(
+    select(infoM, short_specimen_name, location_time, year, location, Site),
+    by = c("Sample" = "short_specimen_name")
+  )
+
+mb0.05 <- ggplot(roh_50_100Kb, aes(x = year, y = rohP50, color = location)) +
+  geom_point(pch = 19, size = 3) +
+  scale_color_manual(values = c(devon, northants), guide = "none") +
+  geom_smooth(method = "lm", formula = y ~ x, ) +
+  ylab("Froh") +
+  theme_bw(base_size = 16)
+
 #Calculate Froh in regions greater than 100 kb
+roh_500Kb <- roh_filtered %>%
+  filter(Length_bp >= 100000 & Length_bp < 500000) %>%
+  group_by(Sample) %>%
+  summarise(
+    rohP100 = sum(Length_bp) / autoGen,
+    num_roh = n(),
+    .groups = "drop"
+  ) %>%
+  #complete(Sample, fill = list(rohP100 = NA)) %>%
+  mutate(rohP100 = replace_na(rohP100, 0))
+
+roh_500Kb <- roh_500Kb |>
+  left_join(
+    select(infoM, short_specimen_name, location_time, year, location, Site),
+    by = c("Sample" = "short_specimen_name")
+  )
+
+#diff in NTh populations
+roh_500Kb |>
+  filter(location_time == "Northants_Modern") |>
+  group_by(Site) |>
+  summarise(mean_roh = mean(rohP100))
+
+mb0.1 <- ggplot(roh_500Kb, aes(x = year, y = rohP100, color = location)) +
+  geom_point(pch = 19, size = 3) +
+  scale_color_manual(values = c(devon, northants), guide = "none") +
+  geom_smooth(method = "lm", formula = y ~ x, ) +
+  ylab("Froh") +
+  theme_bw(base_size = 16)
+
+#Calculate Froh in regions greater than 1Mb
+roh_1Mb <- roh_filtered %>%
+  filter(Length_bp >= 500000 & Length_bp < 1000000) %>%
+  group_by(Sample) %>%
+  summarise(
+    rohP1000 = sum(Length_bp) / autoGen,
+    num_roh = n(),
+    .groups = "drop"
+  ) %>%
+  #complete(Sample, fill = list(rohP100 = NA)) %>%
+  mutate(rohP1000 = replace_na(rohP1000, 0))
+
+roh_1Mb <- roh_1Mb |>
+  left_join(
+    select(infoM, short_specimen_name, location_time, year, location, Site),
+    by = c("Sample" = "short_specimen_name")
+  )
+
+
+#diff in NTh populations
+roh_1Mb |>
+  filter(location_time == "Northants_Modern") |>
+  group_by(Site) |>
+  summarise(mean_roh = mean(rohP1000))
+
+mb1 <- ggplot(roh_1Mb, aes(x = year, y = rohP1000, color = location)) +
+  geom_point(aes(), pch = 19, size = 3) +
+  scale_color_manual(values = c(devon, northants), guide = "none") +
+  geom_smooth(method = "lm", formula = y ~ x) +
+  ylab("Froh") +
+  theme_bw(base_size = 16)
+
+#Calculate Froh in regions greater than 2Mb
+roh_2Mb <- roh_filtered %>%
+  filter(Length_bp >= 1000000 & Length_bp < 2000000) %>%
+  group_by(Sample) %>%
+  summarise(
+    rohP2000 = sum(Length_bp) / autoGen,
+    num_roh = n(),
+    .groups = "drop"
+  ) %>%
+  #complete(Sample, fill = list(rohP100 = NA)) %>%
+  mutate(rohP2000 = replace_na(rohP2000, 0))
+
+roh_2Mb <- roh_2Mb |>
+  left_join(
+    select(infoM, short_specimen_name, location_time, year, location, Site),
+    by = c("Sample" = "short_specimen_name")
+  )
+
+#diff in NTh populations
+roh_2Mb |>
+  filter(location_time == "Northants_Modern") |>
+  group_by(Site) |>
+  summarise(mean_roh = mean(rohP2000))
+
+mb2 <- ggplot(roh_2Mb, aes(x = year, y = rohP2000, color = location)) +
+  geom_point(aes(), pch = 19, size = 3) +
+  scale_color_manual(values = c(devon, northants), guide = "none") +
+  geom_smooth(method = "lm", formula = y ~ x) +
+  ylab("Froh") +
+  theme_bw(base_size = 16)
+
+#Calculate Froh in regions greater than 2Mb
+roh_gr2Mbonly <- roh_filtered %>%
+  filter(Length_bp >= 2000000) %>%
+  group_by(Sample) %>%
+  summarise(
+    rohP2000 = sum(Length_bp) / autoGen,
+    num_roh = n(),
+    .groups = "drop"
+  ) %>%
+  #complete(Sample, fill = list(rohP100 = NA)) %>%
+  mutate(rohP2000 = replace_na(rohP2000, 0))
+
+roh_gr2Mbonly <- roh_gr2Mbonly |>
+  left_join(
+    select(infoM, short_specimen_name, location_time, year, location, Site),
+    by = c("Sample" = "short_specimen_name")
+  )
+
+roh_gr2Mbonly |>
+  filter(location_time == "Northants_Modern") |>
+  group_by(Site) |>
+  summarise(mean_roh = mean(rohP2000))
+
+mb2only <- ggplot(
+  roh_gr2Mbonly,
+  aes(x = year, y = rohP2000, color = location)
+) +
+  geom_point(aes(), pch = 19, size = 3) +
+  scale_color_manual(values = c(devon, northants), guide = "none") +
+  geom_smooth(method = "lm", formula = y ~ x) +
+  ylab("Froh") +
+  theme_bw(base_size = 16)
+
+
+ggsave(
+  "../Lepinar/100kb.png",
+  plot = mb0.1,
+  width = 7,
+  height = 6,
+  dpi = 300,
+  bg = "transparent"
+)
+
+ggsave(
+  "../Lepinar/1mb.png",
+  plot = mb1,
+  width = 7,
+  height = 6,
+  dpi = 300,
+  bg = "transparent"
+)
+
+ggsave(
+  "../Lepinar/2mb.png",
+  plot = mb2,
+  width = 7,
+  height = 6,
+  dpi = 300,
+  bg = "transparent"
+)
+
+ggsave(
+  "../Lepinar/2mborgreater.png",
+  plot = mb2only,
+  width = 7,
+  height = 6,
+  dpi = 300,
+  bg = "transparent"
+)
+
+
+```
+
+
+## Current Ne estimates
+
+Output from current NE using without (panmixia) and with -x (metapopulation)
+
+```{r}
+#data extracted manually from raw output
+# based on min 8x depth and 20% missing data
+ne_raw <- read_tsv(
+  "pop\tNe panmixia (90% CI)\tNe metapopulation (90% CI)
+Dev\t48 (23-101)\t230 (60-881)
+Nth\t32 (22-47)\t218 (101-472)
+Swe\t371 (148-931)\t3916 (480-31919)
+Kaz\t384 (141-1040)\t6979 (356-136845)
+Spa\t87 (45-170)\t4452 (333-59466)",
+  show_col_types = FALSE
+)
+
+# ---- 2. Tidy: one row per population x model ----------------------------
+ne_tidy <- ne_raw |>
+  pivot_longer(
+    cols = -pop,
+    names_to = "model",
+    values_to = "value"
+  ) |>
+  mutate(model = str_remove(model, "^Ne ") |> str_remove(" \\(90% CI\\)$")) |>
+  separate_wider_regex(
+    value,
+    patterns = c(
+      Ne = "\\d+",
+      "\\s*\\(\\s*",
+      lower = "\\d+",
+      "\\s*-\\s*",
+      upper = "\\d+",
+      "\\s*\\)"
+    )
+  ) |>
+  mutate(
+    across(c(Ne, lower, upper), as.numeric),
+    pop = fct_inorder(pop), # keep the table's population order
+    model = fct_inorder(model) # panmixia first, then metapopulation
+  )
+
+ne_tidy
+
+# ---- 3. Plot ------------------------------------------------------------
+dodge <- position_dodge(width = 0.5)
+
+ne_plot <- ggplot(
+  ne_tidy,
+  aes(x = pop, y = Ne, colour = pop, shape = model, group = model)
+) +
+  geom_errorbar(
+    aes(ymin = lower, ymax = upper),
+    width = 0.2,
+    position = dodge
+  ) +
+  geom_point(size = 3, position = dodge) +
+  scale_color_manual(
+    values = c(devon, northants, swe, kazakh, spain),
+    guide = "none"
+  ) +
+  geom_hline(yintercept = 500, color = "red", linetype = 2) +
+  scale_y_log10(labels = scales::label_comma()) +
+  labs(
+    x = "Population",
+    y = expression(N[e] ~ "(log scale)"),
+    colour = "Population",
+    shape = "Model"
+    #caption = "Error bars show 90% confidence intervals"
+  ) +
+  theme_bw() +
+  theme(legend.position = "top")
+
+ne_plot
+
+# ggsave(
+#   "../Lepinar/CurrentNe.png",
+#   plot = ne_plot,
+#   width = 7,
+#   height = 6,
+#   dpi = 300,
+#   bg = "transparent"
+# )
+
+```
+
+
+## Wolbachia prescence
+
+
+```{r}
+#Wolbachia P/A of modern specimens from new snakemake pipeline
+#library(sf)
+#library(ggforce)
+
+wol <- read.table(
+  "../results/wolbachia_screening/wolbachia_screen/wolbachia_screen.DTOLREF_mtWolb.q30.bt1-5-10.coverage_long.tsv",
+  header = T
+)
+
+#get data for wolbachia only
+wol <- wol |>
+  filter(genome == "wolbachia") |>
+  mutate(
+    wolbachia = ifelse(breadth_1x > 0.5, "Y", "N")
+  )
+# & depth_ratio_to_nuclear > 1, "Y", "N")
+#filter furter on at last 50% of wolbachia genome and ratio of nuclear to wolbachia reads is 1 or greater
+
+#join lat long dat for plotting
+wol <- wol |>
+  left_join(
+    select(
+      infoM,
+      short_specimen_name,
+      location_time,
+      year,
+      location,
+      latitude,
+      longitude,
+      Area
+    ),
+    by = c("sample_id" = "short_specimen_name")
+  )
+#filter for only GB
+#wol <- wol |> filter(Area == "GB")
+#reanme columns
+wol <- wol |> rename(lon = longitude, lat = latitude)
+
+sites <- wol |>
+  mutate(wolbachia = str_trim(str_to_upper(wolbachia))) |>
+  filter(wolbachia %in% c("Y", "N")) |>
+  group_by(lat, lon) |>
+  summarise(n_total = n(), n_wol = sum(wolbachia == "Y"), .groups = "drop") |>
+  mutate(prop_wol = n_wol / n_total, label = paste0(n_wol, "/", n_total))
+
+# ---- Map extent ---------------------------------------------------------
+pad <- 2 # degrees of margin around sites
+xlims <- range(sites$lon) + c(-pad, pad)
+ylims <- range(sites$lat) + c(-pad, pad)
+world <- map_data("world")
+
+# ---- Bar geometry -------------------------------------------------------
+bar_h <- 0.045 * diff(ylims) # bar height (degrees latitude)
+k <- cos(mean(ylims) * pi / 180) # 1 deg lon looks k times as wide as 1 deg lat
+bar_w <- 0.25 * bar_h / k # bar looks 1/4 as wide as tall
+
+# ---- Move overlapping bars apart ----------------------------------------
+# Each bar plus its label is treated as a box. Sites whose boxes would overlap
+# are grouped, and each group is drawn as a neat column of bars just east of
+# the group, kept in north-to-south order, with a line from each bar to a dot
+# at its true location. Grouping repeats until nothing overlaps.
+# Sites that don't clash stay exactly where they are.
+label_space <- 1.4 * bar_h # room for the "k/n" label; increase if labels touch
+gap <- 0.15 * bar_h # minimum space between neighbouring boxes
+shift <- 1.2 * bar_h # how far east of a cluster its column of bars sits
+
+stack_boxes <- function(x, y, w, h, gap, shift) {
+  n <- length(x)
+  if (n < 2) {
+    return(list(x = x, y = y))
+  }
+  group <- seq_len(n) # start with every site on its own
+  repeat {
+    new_x <- x
+    new_y <- y
+    for (g in unique(group)) {
+      # lay out each group as a column
+      m <- which(group == g)
+      if (length(m) > 1) {
+        m <- m[order(y[m], decreasing = TRUE)] # north at the top
+        offsets <- ((length(m) - 1) / 2 - seq_along(m) + 1) * (h + gap)
+        new_x[m] <- max(x[m]) + shift
+        new_y[m] <- mean(y[m]) + offsets
+      }
+    }
+    merged <- FALSE # merge groups whose boxes clash
+    for (i in 1:(n - 1)) {
+      for (j in (i + 1):n) {
+        if (
+          group[i] != group[j] &&
+            abs(new_x[i] - new_x[j]) < w + gap &&
+            abs(new_y[i] - new_y[j]) < h + gap
+        ) {
+          group[group == group[j]] <- group[i]
+          merged <- TRUE
+        }
+      }
+    }
+    if (!merged) return(list(x = new_x, y = new_y))
+  }
+}
+
+# Work in "on-screen" units (longitude scaled by k) so boxes are the right shape
+new_pos <- stack_boxes(
+  x = sites$lon * k,
+  y = sites$lat,
+  w = bar_w * k + label_space,
+  h = bar_h,
+  gap = gap,
+  shift = shift
+)
+
+bars <- sites |>
+  mutate(
+    bar_lon = new_pos$x / k, # where the bar is drawn
+    bar_lat = new_pos$y,
+    moved = abs(bar_lon - lon) > 1e-6 | abs(bar_lat - lat) > 1e-6,
+    xmin = bar_lon - bar_w / 2,
+    xmax = bar_lon + bar_w / 2,
+    ymin = bar_lat - bar_h / 2,
+    ymax = bar_lat + bar_h / 2,
+    yfill = ymin + prop_wol * bar_h
+  ) # top of the blue (infected) part
+
+moved_bars <- filter(bars, moved)
+
+# Make sure moved bars still fit inside the map
+xlims <- range(xlims, bars$xmin, bars$xmax + label_space / k)
+ylims <- range(ylims, bars$ymin, bars$ymax)
+
+# ---- Plot ---------------------------------------------------------------
+bar_map <- ggplot() +
+  geom_polygon(
+    data = world,
+    aes(long, lat, group = group),
+    fill = "#e6e6e6",
+    colour = "white",
+    linewidth = 0.3
+  ) +
+  # leader line + dot at the true location, only for bars that were moved
+  geom_segment(
+    data = moved_bars,
+    aes(x = lon, y = lat, xend = xmin, yend = bar_lat),
+    colour = "grey35",
+    linewidth = 0.3
+  ) +
+  geom_rect(
+    data = bars,
+    aes(xmin = xmin, xmax = xmax, ymin = ymin, ymax = ymax),
+    fill = "white",
+    colour = "grey40",
+    linewidth = 0.3
+  ) + # empty bar
+  geom_rect(
+    data = bars,
+    aes(xmin = xmin, xmax = xmax, ymin = ymin, ymax = yfill),
+    fill = "#257de0"
+  ) + # infected part
+  geom_text(
+    data = bars,
+    aes(x = xmax, y = bar_lat, label = label),
+    hjust = -0.25,
+    size = 3,
+    colour = "grey25"
+  ) +
+  geom_point(data = moved_bars, aes(lon, lat), size = 1, colour = "grey15") +
+  coord_quickmap(xlim = xlims, ylim = ylims, expand = FALSE) +
+  labs(
+    x = NULL,
+    y = NULL,
+    title = "Proportion of individuals infected with Wolbachia",
+    subtitle = "Blue fill = proportion infected; label = infected / sampled"
+  ) +
+  theme_minimal(base_size = 11) +
+  theme(
+    panel.grid = element_blank(),
+    panel.background = element_rect(fill = "white", colour = "grey80"),
+    axis.text = element_text(colour = "grey45")
+  )
+
+bar_map
+
+
+#read in oldr kranken classification
+wolK <- read.csv("../otherResults/oldkrakenWolbachiaClass/KrakenWolbachia.csv")
+
+```
+
+
+## Model-based RoH dectection using rzooroh
+
+Based on the beagle file created during the relatedness analysis in the snakemake pipeline
+
+```{r}
+library(RZooRoH)
+
+#read in the ids
+ids <- "../results/relatedness/all.DTOLREF.ids"
+rzoof <- "../otherResults/rzooroh/all.DTOLREF.dedup.sitefilt.bQ20.mq30.dpInd3-30.minInd0.9.maf0.05.pv1e-6.beagle.gz.rzooroh.txt"
+#read in data suitable for rzooroh
+zdat <- zoodata(
+  rzoof,
+  zformat = "gl",
+  chrcol = 1,
+  poscol = 2,
+  supcol = 2,
+  min_maf = 0.01,
+  samplefile = ids,
+  RecRate = 3.6
+)
+
+#determining best Knumber of rates
+library(data.table)
+RecRate <- 3.6 # cM per Mb: use the same value you give zoodata()
+map <- fread(rzoof, select = 1:2, col.names = c("chr", "pos"))
+genome_cM <- map[, (max(pos) - min(pos)) / 1e6, by = chr][, sum(V1)] * RecRate
+snps_per_cM <- nrow(map) / genome_cM
+100 * snps_per_cM # rough upper limit for the highest useful rate
+
+#comparing models
+test_ids <- sample(31:61, 10)
+mods <- list(
+  K10 = zoomodel(K = 10),
+  K12 = zoomodel(K = 12),
+  K14 = zoomodel(K = 14)
+)
+fits <- lapply(mods, zoorun, zooin = zdat, ids = test_ids, nT = 4)
+
+sapply(fits, function(r) sum(r@optimerr != 0)) # individuals that failed to converge
+lapply(fits, function(r) round(colMeans(r@realized), 3)) # mean autozygosity per class
+bic <- sapply(fits, function(r) r@modbic)
+table(colnames(bic)[apply(bic, 1, which.min)]) # which K each individual prefers
+
+#Model based on bic above
+K14 <- zoomodel(K = 14)
+
+# #run the models
+results_gb <- zoorun(K14, zdat, nT = 12, ids = 31:61)
+
+#Get autozygosity per class to choose plotting resolution for K classes
+round(colMeans(results_gb@realized), 3)
+
+#Collapse rate classes
+df <- realized(results_gb) |>
+  mutate(
+    R_2_32 = R_2 + R_4 + R_8 + R_16 + R_32,
+    R_1024_16384 = R_1024 + R_2048 + R_4096 + R_8192 + R_16384
+  ) |>
+  select(c(R_2_32, R_64, R_128, R_256, R_512, R_1024_16384))
+
+df$IDs <- results_gb@sampleids
+
+df <- df |>
+  left_join(
+    select(infoM, short_specimen_name, location_time, year, location, Site),
+    by = c("IDs" = "short_specimen_name")
+  )
+df_long <- df %>%
+  pivot_longer(
+    c("R_2_32", "R_64", "R_128", "R_256", "R_512", "R_1024_16384"),
+    names_to = "ROH_class",
+    values_to = "Proportion"
+  )
+df_long$ROH_class <- factor(
+  df_long$ROH_class,
+  levels = c(
+    "R_2_32",
+    "R_64",
+    "R_128",
+    "R_256",
+    "R_512",
+    "R_1024_16384"
+  )
+)
+
+# #Color pallete for 8 HBD froips
+R_2_32 <- "#0000"
+#R_32 <- "#5ef165"
+#R_64 <- "#27f1d8"
+R_64 <- "#f5d754"
+#R_256 <- "#f5b192"
+R_128 <- "#e6899a"
+#R_1024_16384 <- "#de80d8"
+#R_256 <- "#7cab81"
+R_256 <- "#bf84ed"
+R_512 <- "gray80"
+R_1024_16384 <- "black"
+
+#save data to re-read
+write_csv(df_long, "../otherResults/rzooroh/rzooroh_together_out.csv")
+
+# #naming conventions
+df_long$location[df_long$location == "Northants"] <- "NTH"
+df_long$location[df_long$location == "Devon"] <- "DEV"
+
+library(legendry)
+div6 <- colorRampPalette(
+  c("#0b2f63", "#257de0", "#efefef", "#ec4647", "#5e0c10"),
+  space = "Lab"
+)(6)
+div6_pastel <- hcl(
+  h = c(240, 240, 240, 30, 30, 30),
+  c = 50,
+  l = c(63, 73, 83, 83, 73, 63)
+)
+class_labels <- c("2-32", "64", "128", "256", "512", ">1024")
+prophbdtog <- df_long %>%
+  mutate(IDs = fct_reorder(IDs, year)) %>%
+  ggplot(aes(x = interaction(IDs, year), y = Proportion, fill = ROH_class)) +
+  #geom_col(position = "fill") +
+  facet_wrap(~location, scales = "free_x") +
+  geom_bar(position = "stack", stat = "identity", color = "black") +
+  scale_fill_manual(
+    values = rev(div6_pastel),
+    labels = class_labels
+  ) + #c(R_2_32, R_64, R_128, R_256, R_512, R_1024_16384)
+  #annotation for plot
+  #annotate(geom="rect", xmin = 3, xmax = 4, ymin = 0.3, ymax = .33, color = "black") + #add annotation from test results
+  #annotate("text", x = 3.5, y = 1.23, label = expression(italic(p)*" = 0.018"), face="bold", size=3.5) +
+  theme(
+    axis.text.x = element_text(angle = 90, vjust = 0.5, hjust = 0.5),
+    panel.background = element_blank(),
+    strip.background = element_rect(
+      colour = "black",
+      fill = "white",
+      linewidth = 0
+    ),
+    strip.text = element_text(size = 14),
+    axis.line = element_line(colour = "black"),
+    axis.title.x = element_blank(),
+  ) +
+  ylab(expression(bold(F[roh] * " (proportion in HBD)"))) +
+  guides(
+    fill = guide_legend(title = "HBD Size Class"),
+    x = guide_axis_nested(drop_zero = FALSE)
+  ) +
+  scale_y_continuous(expand = c(0, 0), limits = c(0, .55))
+
+#Cumulative hbd plots
+## HBD classes from most recent (lowest rate) to oldest (highest rate)
+class_order <- c("R_2_32", "R_64", "R_128", "R_256", "R_512", "R_1024_16384")
+class_labels <- c("2-32", "64", "128", "256", "512", ">1024")
+
+## 1. cumulative proportion within each individual
+cum <- df_long |>
+  mutate(
+    ROH_class = factor(ROH_class, levels = class_order),
+    period = sub(".*_", "", location_time)
+  ) |> # "Modern" / "Historical"
+  arrange(IDs, ROH_class) |>
+  group_by(IDs) |>
+  mutate(cum_prop = cumsum(Proportion)) |>
+  ungroup()
+
+stopifnot(!anyNA(cum$ROH_class)) # every class name recognised
+stopifnot(all(count(cum, IDs)$n == length(class_order))) # every individual has every class
+
+## 2. mean and standard error per group and class
+summ <- cum |>
+  group_by(location_time, location, period, ROH_class) |>
+  summarise(
+    mean = mean(cum_prop),
+    se = sd(cum_prop) / sqrt(n()),
+    n = n(),
+    .groups = "drop"
+  ) |>
+  mutate(label = paste0(location, " ", tolower(period), " (n = ", n, ")"))
+
+## 3. one fixed colour per group, so a group looks the same in every plot;
+##    historical groups are also dashed
+## 3. colour = location, line type (and point fill) = period
+loc_cols <- c(DEV = devon, NTH = northants)
+period_ltys <- c(Modern = "solid", Historical = "22") # "22" = dashed
+period_fill <- c(Modern = "filled", Historical = "open")
+
+## keep two end labels from overlapping
+spread <- function(y, gap) {
+  o <- order(y)
+  ys <- y[o]
+  for (i in seq_along(ys)[-1]) {
+    ys[i] <- max(ys[i], ys[i - 1] + gap)
+  }
+  y[o] <- ys
+  y
+}
+
+plot_cum <- function(groups, title) {
+  d <- filter(summ, location_time %in% groups)
+  keys <- distinct(d, location, period, label)
+  cols <- setNames(loc_cols[keys$location], keys$label)
+  ltys <- setNames(period_ltys[keys$period], keys$label)
+  fills <- setNames(
+    ifelse(
+      period_fill[keys$period] == "filled",
+      loc_cols[keys$location],
+      "white"
+    ),
+    keys$label
+  )
+  ymax <- max(d$mean + d$se)
+  ends <- filter(d, ROH_class == last(class_order)) |>
+    mutate(y_lab = spread(mean, gap = 0.06 * ymax))
+  pd <- position_dodge(width = 0.25)
+
+  ggplot(
+    d,
+    aes(
+      ROH_class,
+      mean,
+      colour = label,
+      linetype = label,
+      fill = label,
+      group = label
+    )
+  ) +
+    geom_errorbar(
+      aes(ymin = mean - se, ymax = mean + se),
+      width = 0.15,
+      linewidth = 0.5,
+      linetype = "solid",
+      position = pd
+    ) +
+    geom_line(linewidth = 1.5, position = pd) +
+    geom_point(shape = 21, size = 2.6, stroke = 1, position = pd) +
+    geom_text(
+      data = ends,
+      aes(y = y_lab, label = label),
+      x = length(class_order) + 0.25,
+      hjust = 0,
+      colour = "grey20",
+      size = 3.4,
+      inherit.aes = FALSE
+    ) +
+    scale_x_discrete(
+      labels = class_labels,
+      expand = expansion(add = c(0.5, 2.1))
+    ) +
+    scale_y_continuous(
+      limits = c(0, NA),
+      expand = expansion(mult = c(0, 0.05))
+    ) +
+    scale_colour_manual(values = cols) +
+    scale_linetype_manual(values = ltys) +
+    scale_fill_manual(values = fills) +
+    labs(
+      title = title,
+      x = "HBD class rate (Rk), most recent to oldest",
+      y = "Cumulative proportion of genome HBD\n(mean \u00b1 SE)",
+      colour = NULL,
+      linetype = NULL,
+      fill = NULL
+    ) +
+    theme_minimal(base_size = 12) +
+    theme(
+      panel.grid.minor = element_blank(),
+      panel.grid.major.x = element_blank(),
+      legend.position = "top",
+      legend.key.width = unit(1.6, "lines")
+    )
+}
+
+p1tog <- plot_cum(c("Devon_Modern", "Northants_Modern"), "Modern populations")
+p2tog <- plot_cum(c("Devon_Historical", "Devon_Modern"), "DEV: historical vs modern")
+p3tog <- plot_cum(c("Northants_Historical", "Northants_Modern"), "NTH: historical vs modern")
+```
+
+## RzooRoH but rung seperately for each population, mixing them potentially inflates autozysgosity
+
+```{r}
+#Run by pop as mixing allele frequencies may inflate autozygosity
+#Keep in mind number are small which might also affect estimation
+
+pops <- unique(read.table("../otherResults/rzooroh/Pops_loc.txt")$V2)
+#Keep only dev and nth for now
+pops <- pops[4:5]
+
+#potential limit of rates to use
+map <- fread(
+  paste0(
+    "../otherResults/rzooroh/all.DTOLREF.dedup.sitefilt.bQ20.mq30.dpInd3-30.minInd0.9.maf0.05.pv1e-6.beagle.gz.rzooroh_",
+    pops[2],
+    ".txt"
+  ),
+  select = 1:2,
+  col.names = c("chr", "pos")
+)
+genome_cM <- map[, (max(pos) - min(pos)) / 1e6, by = chr][, sum(V1)] * RecRate
+snps_per_cM <- nrow(map) / genome_cM
+100 * snps_per_cM # rough upper limit for the highest useful rate
+
+#compare different Ks using the Nth pop
+zdat_nth <- zoodata(
+  paste0(
+    "../otherResults/rzooroh/all.DTOLREF.dedup.sitefilt.bQ20.mq30.dpInd3-30.minInd0.9.maf0.05.pv1e-6.beagle.gz.rzooroh_",
+    pops[2],
+    ".txt"
+  ),
+  zformat = "gl",
+  chrcol = 1,
+  poscol = 2,
+  supcol = 2,
+  min_maf = 0.01,
+  samplefile = ids,
+  RecRate = 3.6
+)
+
+#comparing models
+test_ids_nth <- sample(zdat_nth@nind, 10)
+mods <- list(
+  K10 = zoomodel(K = 10),
+  K12 = zoomodel(K = 12),
+  K14 = zoomodel(K = 14)
+)
+fits <- lapply(mods, zoorun, zooin = zdat_nth, ids = test_ids_nth, nT = 10)
+
+sapply(fits, function(r) sum(r@optimerr != 0)) # individuals that failed to converge
+lapply(fits, function(r) round(colMeans(r@realized), 3)) # mean autozygosity per class
+bic_nth <- sapply(fits, function(r) r@modbic)
+table(colnames(bic)[apply(bic, 1, which.min)]) # which K each individual prefers
+
+
+mod <- zoomodel(K = 14) # same model for every population
+res <- list()
+for (p in pops) {
+  zdat <- zoodata(
+    paste0(
+      "../otherResults/rzooroh/all.DTOLREF.dedup.sitefilt.bQ20.mq30.dpInd3-30.minInd0.9.maf0.05.pv1e-6.beagle.gz.rzooroh_",
+      p,
+      ".txt"
+    ),
+    zformat = "gl",
+    chrcol = 1,
+    poscol = 2,
+    supcol = 2,
+    min_maf = 0.01,
+    RecRate = 3.6
+  )
+  zdat@sample_ids <- gsub(
+    "_",
+    "-",
+    readLines(paste0(
+      "../otherResults/rzooroh/all.DTOLREF.dedup.sitefilt.bQ20.mq30.dpInd3-30.minInd0.9.maf0.05.pv1e-6.beagle.gz.rzooroh_",
+      p,
+      "_ids.txt"
+    ))
+  )
+  res[[p]] <- zoorun(mod, zdat, nT = 12)
+}
+
+zooplot_partitioning(res)
+
+zooplot_prophbd(res, style = 'lines', cumulative = TRUE)
+zooplot_prophbd(res$Dev, style = 'boxplot', cumulative = TRUE)
+div15 <- colorRampPalette(
+  c("#0b2f63", "#257de0", "#efefef", "#ec4647", "#5e0c10"),
+  space = "Lab"
+)(15)
+zooplot_partitioning(
+  res,
+  cols = div15,
+  plotids = FALSE,
+  ylim = c(0, 0.4),
+  nonhbd = FALSE
+)
+round(colMeans(realized(res$Dev)), 3)
+round(colMeans(realized(res$Nth)), 3)
+
+
+#Merge datasets for plotting
+dfDev <- realized(res$Dev) |>
+  mutate(
+    R_2_32 = R_2 + R_4 + R_8 + R_16 + R_32,
+    R_1024_16384 = R_1024 + R_2048 + R_4096 + R_8192 + R_16384
+  ) |>
+  select(c(R_2_32, R_64, R_128, R_256, R_512, R_1024_16384))
+dfNth <- realized(res$Nth) |>
+  mutate(
+    R_2_32 = R_2 + R_4 + R_8 + R_16 + R_32,
+    R_1024_16384 = R_1024 + R_2048 + R_4096 + R_8192 + R_16384
+  ) |>
+  select(c(R_2_32, R_64, R_128, R_256, R_512, R_1024_16384))
+
+
+dfDev$IDs <- res$Dev@sampleids
+dfNth$IDs <- res$Nth@sampleids
+
+df_sep <- rbind(dfDev, dfNth)
+
+df_sep <- df_sep |>
+  left_join(
+    select(infoM, short_specimen_name, location_time, year, location, Site),
+    by = c("IDs" = "short_specimen_name")
+  )
+df_sep_long <- df_sep %>%
+  pivot_longer(
+    c("R_2_32", "R_64", "R_128", "R_256", "R_512", "R_1024_16384"),
+    names_to = "ROH_class",
+    values_to = "Proportion"
+  )
+df_sep_long$ROH_class <- factor(
+  df_sep_long$ROH_class,
+  levels = c(
+    "R_2_32",
+    "R_64",
+    "R_128",
+    "R_256",
+    "R_512",
+    "R_1024_16384"
+  )
+)
+
+#save date to re-read
+write_csv(df_sep_long, "../otherResults/rzooroh/rzooroh_indPops_out.csv")
+
+div6 <- colorRampPalette(
+  c("#0b2f63", "#257de0", "#efefef", "#ec4647", "#5e0c10"),
+  space = "Lab"
+)(6)
+
+class_labels <- c("2-32", "64", "128", "256", "512", ">1024")
+prophbdind <- df_sep_long %>%
+  mutate(IDs = fct_reorder(IDs, year)) %>%
+  ggplot(aes(x = interaction(IDs, year), y = Proportion, fill = ROH_class)) +
+  #geom_col(position = "fill") +
+  facet_wrap(~location, scales = "free_x") +
+  geom_bar(position = "stack", stat = "identity", color = "black") +
+  scale_fill_manual(
+    values = rev(div6),
+    labels = class_labels,
+  ) + #c(R_2_32, R_64, R_128, R_256, R_512, R_1024_16384)
+  #annotation for plot
+  #annotate(geom="rect", xmin = 3, xmax = 4, ymin = 0.3, ymax = .33, color = "black") + #add annotation from test results
+  #annotate("text", x = 3.5, y = 1.23, label = expression(italic(p)*" = 0.018"), face="bold", size=3.5) +
+  theme(
+    axis.text.x = element_text(angle = 90, vjust = 0.5, hjust = 0.5),
+    panel.background = element_blank(),
+    strip.background = element_rect(
+      colour = "black",
+      fill = "white",
+      linewidth = 0
+    ),
+    strip.text = element_text(size = 14),
+    axis.line = element_line(colour = "black"),
+    axis.title.x = element_blank(),
+  ) +
+  ylab(expression(bold(F[roh] * " (proportion in HBD)"))) +
+  guides(
+    fill = guide_legend(title = "HBD Size Class"),
+
+    x = guide_axis_nested(drop_zero = FALSE)
+  ) +
+  scale_y_continuous(expand = c(0, 0), limits = c(0, .45))
+
+
+#Cumulative hbd plots
+## HBD classes from most recent (lowest rate) to oldest (highest rate)
+class_order <- c("R_2_32", "R_64", "R_128", "R_256", "R_512", "R_1024_16384")
+class_labels <- c("2-32", "64", "128", "256", "512", ">1024")
+
+## 1. cumulative proportion within each individual
+cum_ind <- df_sep_long |>
+  mutate(
+    ROH_class = factor(ROH_class, levels = class_order),
+    period = sub(".*_", "", location_time)
+  ) |> # "Modern" / "Historical"
+  arrange(IDs, ROH_class) |>
+  group_by(IDs) |>
+  mutate(cum_prop = cumsum(Proportion)) |>
+  ungroup()
+
+stopifnot(!anyNA(cum_ind$ROH_class)) # every class name recognised
+stopifnot(all(count(cum_ind, IDs)$n == length(class_order))) # every individual has every class
+
+## 2. mean and standard error per group and class
+summ_ind <- cum_ind |>
+  group_by(location_time, location, period, ROH_class) |>
+  summarise(
+    mean = mean(cum_prop),
+    se = sd(cum_prop) / sqrt(n()),
+    n = n(),
+    .groups = "drop"
+  ) |>
+  mutate(label = paste0(location, " ", tolower(period), " (n = ", n, ")"))
+
+## 3. one fixed colour per group, so a group looks the same in every plot;
+##    historical groups are also dashed
+## 3. colour = location, line type (and point fill) = period
+loc_cols <- c(Devon = devon, Northants = northants)
+period_ltys <- c(Modern = "solid", Historical = "22") # "22" = dashed
+period_fill <- c(Modern = "filled", Historical = "open")
+
+## keep two end labels from overlapping
+spread <- function(y, gap) {
+  o <- order(y)
+  ys <- y[o]
+  for (i in seq_along(ys)[-1]) {
+    ys[i] <- max(ys[i], ys[i - 1] + gap)
+  }
+  y[o] <- ys
+  y
+}
+
+plot_cum <- function(groups, title) {
+  d <- filter(summ_ind, location_time %in% groups)
+  keys <- distinct(d, location, period, label)
+  cols <- setNames(loc_cols[keys$location], keys$label)
+  ltys <- setNames(period_ltys[keys$period], keys$label)
+  fills <- setNames(
+    ifelse(
+      period_fill[keys$period] == "filled",
+      loc_cols[keys$location],
+      "white"
+    ),
+    keys$label
+  )
+  ymax <- max(d$mean + d$se)
+  ends <- filter(d, ROH_class == last(class_order)) |>
+    mutate(y_lab = spread(mean, gap = 0.06 * ymax))
+  pd <- position_dodge(width = 0.25)
+
+  ggplot(
+    d,
+    aes(
+      ROH_class,
+      mean,
+      colour = label,
+      linetype = label,
+      fill = label,
+      group = label
+    )
+  ) +
+    geom_errorbar(
+      aes(ymin = mean - se, ymax = mean + se),
+      width = 0.15,
+      linewidth = 0.5,
+      linetype = "solid",
+      position = pd
+    ) +
+    geom_line(linewidth = 1.5, position = pd) +
+    geom_point(shape = 21, size = 2.6, stroke = 1, position = pd) +
+    geom_text(
+      data = ends,
+      aes(y = y_lab, label = label),
+      x = length(class_order) + 0.25,
+      hjust = 0,
+      colour = "grey20",
+      size = 3.4,
+      inherit.aes = FALSE
+    ) +
+    scale_x_discrete(
+      labels = class_labels,
+      expand = expansion(add = c(0.5, 2.1))
+    ) +
+    scale_y_continuous(
+      limits = c(0, NA),
+      expand = expansion(mult = c(0, 0.05))
+    ) +
+    scale_colour_manual(values = cols) +
+    scale_linetype_manual(values = ltys) +
+    scale_fill_manual(values = fills) +
+    labs(
+      title = title,
+      x = "HBD class rate (Rk), most recent to oldest",
+      y = "Cumulative proportion of genome HBD\n(mean \u00b1 SE)",
+      colour = NULL,
+      linetype = NULL,
+      fill = NULL
+    ) +
+    theme_minimal(base_size = 12) +
+    theme(
+      panel.grid.minor = element_blank(),
+      panel.grid.major.x = element_blank(),
+      legend.position = "top",
+      legend.key.width = unit(1.6, "lines")
+    )
+}
+
+p1 <- plot_cum(c("Devon_Modern", "Northants_Modern"), "Modern populations")
+p2 <- plot_cum(
+  c("Devon_Historical", "Devon_Modern"),
+  "Devon: historical vs modern"
+)
+p3 <- plot_cum(
+  c("Northants_Historical", "Northants_Modern"),
+  "Northants: historical vs modern"
+)
+
+p4 <- plot_cum(
+  c("Northants_Historical", "Devon_Historical"),
+  "Historical: Devon vs Northants"
+)
+
+#Plot cumulative hbd
+
+```
+
+
+## Comparing Roh between BCFtools and RZooROh
+
+```{r}
+#Get cumulative roh for all rate classes from Rzooroh run seperately in each pop
+df_sep_cum <- df_sep |>
+  mutate(total_roh = rowSums(across(starts_with("R_")), na.rm = TRUE))
+
+#Get cumulative roh for all rate classes from Rzooroh run together in each pop
+df_cum <- df |>
+  mutate(total_roh_tog = rowSums(across(starts_with("R_")), na.rm = TRUE))
+
+#Sum all RoH greater than 100 kb from BCFtools
 roh_gr100Kb <- roh_filtered %>%
   filter(Length_bp >= 100000) %>%
   group_by(Sample) %>%
-  summarise(rohP100 = sum(Length_bp) / autoGen, num_roh=n(), .groups = "drop") %>%
+  summarise(
+    rohP100 = sum(Length_bp) / autoGen,
+    num_roh = n(),
+    .groups = "drop"
+  ) %>%
   #complete(Sample, fill = list(rohP100 = NA)) %>%
   mutate(rohP100 = replace_na(rohP100, 0))
+
+
+dev.off()
+#compare the two rzooroh runs together
+plot(df_sep_cum$total_roh, df_cum$total_roh_tog)
+abline(a = 0, b = 1, col = "red", lty = 2, lwd = 2)
+
+
+#Compare bcftools 100 kb to rzooroh run seperately for each pop
+df_sep_cum <- df_sep_cum |>
+  left_join(
+    select(roh_gr100Kb, Sample, rohP100),
+    by = c("IDs" = "Sample")
+  ) |>
+  mutate(Time = str_split_i(location_time, "_", 2))
+
+plot(df_sep_cum$total_roh, df_sep_cum$rohP50)
+abline(a = 0, b = 1, col = "red", lty = 2, lwd = 2)
+
+plot(
+  df_sep_cum$total_roh,
+  df_sep_cum$rohP100,
+  xlim = c(0, 0.5),
+  ylim = c(0, 0.5)
+)
+abline(a = 0, b = 1, col = "red", lty = 2, lwd = 2)
+
+#Compare bcftools 100 kb to rzooroh run together
+df_cum <- df_cum |>
+  left_join(
+    select(roh_gr100Kb, Sample, rohP100),
+    by = c("IDs" = "Sample")
+  ) |>
+  mutate(Time = str_split_i(location_time, "_", 2))
+
+
+plot(df_cum$total_roh, df_cum$rohP100, xlim = c(0, 0.5), ylim = c(0, 0.5))
+abline(a = 0, b = 1, col = "red", lty = 2, lwd = 2)
+
+ggplot(
+  df_sep_cum,
+  aes(x = total_roh, y = rohP100, fill = location, pch = Time)
+) +
+  geom_point(size = 3.5, alpha = 1.0, color = "black", position = "dodge") +
+  scale_fill_manual(
+    values = c(devon, northants),
+    name = "Location:"
+  ) +
+  scale_shape_manual(
+    values = c(hist_pch, modern_pch),
+    name = "Collection Period:"
+  ) +
+  geom_abline(slope = 1, intercept = 0, linetype = "dashed") +
+  xlim(c(0, 0.5)) +
+  ylim(c(0, 0.5)) +
+  labs(
+    x = expression(F[ROH] ~ " RZooRoh"),
+    y = expression(F[ROH] ~ " bcftools")
+  ) +
+  guides(fill = guide_legend(override.aes = list(pch = 21)))+
+theme_bw() +
+  theme(
+    panel.grid.major = element_blank(),
+    panel.grid.minor = element_blank(),
+    legend.title = element_text(size = 11, face = "bold"),
+    plot.margin = grid::unit(c(1, 10, 0.5, 1), "mm"),
+    axis.title = element_text(size = 12, face = "bold"),
+    axis.text = element_text(size = 10),
+    legend.box = "vertical",
+    legend.position = "inside",
+    legend.position.inside = c(0.98, 0.025), # x, y as fractions of the panel
+    legend.justification = c(1, 0)
+  )
 
 ```

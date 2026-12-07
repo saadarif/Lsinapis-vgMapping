@@ -264,20 +264,27 @@ def get_final_targets(wildcards):
     if config.get("run_wolbachia_screen", False):
         targets.extend(WOLB_SCREEN_TARGETS)
 
-    # 15. Add inStrain Wolbachia screen targets (bowtie2 of all runs per sample to
+    # 15. Add historical Wolbachia screen targets (historical samples mapped with
+    #     bwa aln to section 14's reference, split by genome at a MAPQ cutoff,
+    #     then the same mosdepth depth/breadth summary). Assembled in the rule
+    #     file. Does not need run_wolbachia_screen to be TRUE.
+    if config.get("run_wolbachia_screen_historical", False):
+        targets.extend(HWOLB_TARGETS)
+
+    # 16. Add inStrain Wolbachia screen targets (bowtie2 of all runs per sample to
     #     nuclear + mtDNA + Wolbachia, duplicates removed, inStrain profile
     #     against the Wolbachia FASTA). Assembled in the rule file. Independent
     #     of section 14: it builds its own reference.
     if config.get("run_instrain_wolbachia", False):
         targets.extend(IS_TARGETS)
 
-    # 16. Add recent / contemporary Ne targets (per-population VCFs from the VCF
+    # 17. Add recent / contemporary Ne targets (per-population VCFs from the VCF
     #     under params: run_contemporary_ne, then GONE2 and currentNe2 with and
     #     without -x). Assembled in the rule file.
     if config.get("run_contemporary_ne", False):
         targets.extend(CNE_TARGETS)
 
-    # 17. Add Ne stability targets (GONE2 and currentNe2 on every subset of
+    # 18. Add Ne stability targets (GONE2 and currentNe2 on every subset of
     #     n_min..n_max individuals of one population VCF, plots and a summary
     #     table). Assembled in the rule file.
     if config.get("run_ne_stability", False):
@@ -299,7 +306,8 @@ include: "workflow/rules/7_FroH_bcftools.smk" #runs of homozygosity with bcftool
 include: "workflow/rules/9a_ContemporaryNE_est.smk" #per-population VCFs from a given VCF, then GONE2 (Ne trajectory) and currentNe2 (contemporary Ne), with and without -x
 include: "workflow/rules/9b_ContemporaryNe_pedigree_stability.smk" #GONE2 and currentNe2 on every subset of n_min..n_max individuals of one population VCF
 include: "workflow/rules/10a_Wolbachia_screen.smk" #bwa mem competitive mapping to nuclear + mtDNA + Wolbachia, depth/breadth per genome with mosdepth
-include: "workflow/rules/10b_InStrain_Wolbachia_screen.smk" #bowtie2 to the same reference, inStrain profile against the Wolbachia FASTA
+include: "workflow/rules/10b_Wolbachia_screen_historical.smk" #bwa aln of historical samples to the 10a reference, same depth/breadth per genome (needs 10a included)
+include: "workflow/rules/10c_InStrain_Wolbachia_screen.smk" #bowtie2 to the same reference, inStrain profile against the Wolbachia FASTA
 
 rule all:
     input: get_final_targets

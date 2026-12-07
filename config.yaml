@@ -33,12 +33,13 @@ run_diversity_stats: TRUE #per-individual heterozygosity from the bcftools stats
 run_relatedness: TRUE #one ANGSD beagle file for all samples, then pairwise R0, R1 and KING-robust kinship with ngsRelate (IBSrelate)
 run_ld_estimation: TRUE #pairwise LD with ngsLD on the relatedness beagle file, pruned to unlinked SNPs with prune_graph
 run_pca: TRUE #PCA with PCAngsd on the LD-pruned beagle file, after dropping any individuals under params: run_pca: exclude_samples
-run_admixture: TRUE #NGSadmix for K = 1..max_k (replicated to convergence) + evalAdmix model fit, on the same beagle file as the PCA
+run_admixture: FALSE #NGSadmix for K = 1..max_k (replicated to convergence) + evalAdmix model fit, on the same beagle file as the PCA
 run_roh: TRUE #runs ROH on specified vcf files
 run_wolbachia_screen: TRUE #modern samples mapped with bwa mem to nuclear + mtDNA + Wolbachia, then depth/breadth per genome with mosdepth
+run_wolbachia_screen_historical: TRUE #historical samples mapped with bwa aln to the same reference, same depth/breadth per genome (does not need run_wolbachia_screen)
 run_instrain_wolbachia: FALSE #same samples mapped with bowtie2 (all runs at once) to the same reference, then inStrain profile against the Wolbachia FASTA
 run_contemporary_ne: TRUE #per-population VCFs from the VCF under params: run_contemporary_ne, then GONE2 and currentNe2 with and without -x
-run_ne_stability: TRUE #GONE2 and currentNe2 on every subset of n_min..n_max individuals of one population VCF (the VCF must exist already)
+run_ne_stability: FALSE #GONE2 and currentNe2 on every subset of n_min..n_max individuals of one population VCF (the VCF must exist already)
 
 # --- Subsampling ---
 #Ids of samples in quotes that need to be susbsampled
@@ -135,7 +136,7 @@ params:
     # below, e.g. ["Kaz"] or ["Kaz", "Spa"]. Named in the output files as
     # .exclpop-<populations>. Also applies to the admixture analysis, which runs
     # on the same beagle file.
-    exclude_populations: []
+    exclude_populations: ["Spa"]
     # Two columns, sample_id and population, no header. Only read when
     # exclude_populations is not empty.
     poplist: "Pops.txt"
@@ -162,13 +163,32 @@ params:
     datasets: ["notrans"]
     # Which calling modes to summarise: "indCall", "jointCall", or both
     call_types: ["jointCall"]
-    rec_rate: "7.4e-8" #perbase recombination rate, from https://genome.cshlp.org/content/33/5/810.long
+    rec_rate: "3.6e-8" #perbase recombination rate, from https://journals.plos.org/plosgenetics/article?id=10.1371/journal.pgen.1010717
     threads: 6
 
   run_wolbachia_screen:
     # Maps to reference + mtdna_fasta + wolbachia_fasta (Reference Files above)
     mapq: 30                       # reads below this MAPQ are left out of the per-genome BAMs
     breadth_thresholds: [1, 5, 10] # breadth = fraction of a genome at depth >= each of these
+    threads_bwa: 16
+    threads_mosdepth: 4
+
+  run_wolbachia_screen_historical:
+    # Historical samples (merged reads) mapped with bwa aln to the reference of
+    # run_wolbachia_screen. The three aln settings are in the file names
+    # (.aln.l<seed>.n<diff>.o<gaps>).
+    aln_seed_length: 16500 # bwa aln -l; longer than any read = no seeding, so damage
+                           # at read ends cannot stop a read mapping. Slow: on 200k
+                           # reads of OX20, 16 threads, 107 s vs 8 s with 32, which
+                           # mapped 0.6% fewer reads at MAPQ >= 30 (about 13 days
+                           # for all historical runs at 16 threads, vs about 1 day).
+    aln_max_diff: 0.01     # bwa aln -n (an integer = max differences; a fraction = more
+                           # differences allowed the smaller it is; bwa default 0.04)
+    aln_max_gap_open: 2    # bwa aln -o
+    aln_extra: ""          # any further bwa aln flags (not in the file names)
+    mapq: 30               # bwa aln MAPQ is 37 (unique), <= 25 (suboptimal hits) or 0
+                           # (repeat), so 26-37 all keep MAPQ-37 reads only
+    breadth_thresholds: [1, 5, 10]
     threads_bwa: 16
     threads_mosdepth: 4
 
@@ -201,14 +221,13 @@ params:
     #usiing rescaled vcfs as these have transitions for modern samples as well
     vcf: "results/genotyping_rescaled/merged.all.DTOLREF.sitefilt.bQ20.mq30.snps5.noIndel.Q30.dp6-30.AB.jointCall.rescaled.biallelic.bcf"
     poplist: "Pops_GTS.txt"    # sample_id and population, no header
-    populations: ["Dev", "Kaz", "Nth", "Spa", "Swe"] #Only modern samples used for now
-    maxMissing: [0.0] # max fraction of missing genotypes per site within each population.
-                                # GONE2 drops SNPs with >= 20% missing by itself.
-    minDP: 0                   # genotypes with FORMAT/DP below this set to missing before the
+    populations: ["Dev",  "Nth", "Swe", "Spa", "Kaz"] #Only modern samples used for now
+    maxMissing: [0.2]            # GONE2 drops SNPs with >= 20% missing by itself.
+    minDP: 8                   # genotypes with FORMAT/DP below this set to missing before the
                                 # maxMissing filter; 0 = off. Adds .minDP<N> to the file names.
                                 # Only stricter than the genotyping depth filter if above it
                                 # (the 2a/2b BCFs already have genotypes outside dp6-30 missing).
-    rec_rate: 7.4              # cM/Mb, -r of GONE2 and currentNe2 (7.4 = run_roh rec_rate 7.4e-8 per bp)
+    rec_rate: 3.6              # cM/Mb, -r of GONE2 and currentNe2 (3.6 = run_roh rec_rate 3.6e-8 per bp)
     gone2: /mnt/sda/saad/tools/GONE2/gone2
     currentne2: /mnt/sda/saad/tools/currentNe2/currentne2
     gone2_seed: 1              # GONE2 -S; same seed and threads give the same result
